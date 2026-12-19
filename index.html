@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Тренажёры навыков</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Тренажёры">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#121212">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Plan: the red-black Schulte sheet. White ground, black playing stage, one red. Month goal is drawn as a sheet of cells. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#141414,#f4f2ef);--mute:light-dark(#5e5a56,#aaa49d);--line:light-dark(#dcd8d3,#383532);--red:light-dark(#d1202f,#ff5560);--btn:#d1202f;--bad:#d1202f;--stage:light-dark(#171717,#242322)}
+body[data-player=max]{--btn:#1d5bd0;--red:light-dark(#1d5bd0,#7fabff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1{font-size:19px;line-height:1.1;margin:0}h2{font-size:17px;margin:0}p{margin:0}
+main{max-width:520px;margin:0 auto;padding:14px 16px 32px}
+section{display:none}
+body[data-screen=home] #home,body[data-screen=play] #play,body[data-screen=result] #result,body[data-screen=progress] #progress{display:block}
+.mute{color:var(--mute);font-size:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.red{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:700}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-screen="home">
+<main>
+
+<style>
+.who{display:flex;gap:6px;margin-top:12px}.who button{flex:1}.who [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#start{display:block;width:100%;margin:14px 0 18px;padding:18px;border-radius:14px;text-align:left}
+#start b{display:block;font-size:38px;line-height:1;font-weight:800;margin-bottom:6px}#start span{font-weight:400}
+.note{border:1px solid var(--red);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px}
+#streak{font-weight:700}
+#sheet{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:8px 0}
+#sheet i{aspect-ratio:1;border-radius:2px;background:var(--line)}#sheet i.on{background:var(--red)}#sheet i.plan{box-shadow:0 0 0 2px var(--ink)}
+summary{min-height:44px;display:flex;align-items:center;color:var(--mute);font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+input[type=range]{width:100%;height:44px;accent-color:var(--btn)}
+#list{border-top:1px solid var(--line)}
+.tr{border-bottom:1px solid var(--line);padding:6px 0}
+.tr>button{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;width:100%;border:0;padding:4px 0;text-align:left}
+.tr b{display:block;line-height:1.2}
+.pic{width:44px;height:44px;border-radius:8px;background:var(--stage);color:#fff;display:grid;place-content:center;text-align:center;font:700 14px/1.15 system-ui,sans-serif;position:relative;overflow:hidden;white-space:pre}
+.pic.gears::before{content:"";position:absolute;inset:6px;border-radius:50%;background:repeating-conic-gradient(#fff 0 18deg,transparent 18deg 36deg)}
+.pic.gears::after{content:"1";position:absolute;inset:10px;border-radius:50%;background:#fff;color:#d1202f;display:grid;place-content:center}
+.pic.ball{background:radial-gradient(circle at 28% 30%,#fff 5px,transparent 6px),radial-gradient(circle at 72% 34%,#fff 5px,transparent 6px),radial-gradient(circle at 36% 74%,#fff 5px,transparent 6px),radial-gradient(circle at 70% 72%,#ff4b55 5px,transparent 6px),var(--stage)}
+.sizes{display:flex;gap:6px;padding:2px 0 6px 56px}.sizes button{flex:1;padding:4px}.thr{padding:0 0 6px 56px}.sizes [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+</style>
+<section id="home">
+  <div class="row"><h1>Тренажёры навыков</h1><button data-testid="progress" id="toProgress">Прогресс</button></div>
+  <p class="note" data-testid="banner" id="banner" hidden></p>
+  <p class="note" id="aborted" hidden>Упражнение прервано: страница ушла в фон. Результат не записан.</p>
+  <button id="who" class="mute" style="border:0;padding:8px 0;text-decoration:underline;text-underline-offset:3px"></button>
+  <p class="note" id="install" hidden></p>
+  <button class="red" id="start" data-testid="start"><b>Начать</b><span id="nextName"></span></button>
+  <div class="row"><span data-testid="goal" id="goal"></span><span data-testid="streak" id="streak"></span></div>
+  <div id="sheet" aria-hidden="true"></div>
+  <p class="mute" data-testid="pace" id="pace"></p>
+  <details><summary>Изменить месячную цель</summary>
+    <label for="goalInput">Упражнений в месяц: <b id="goalOut"></b></label>
+    <input type="range" id="goalInput" data-testid="goal-input" min="20" max="200" step="5">
+  </details>
+  <div id="list"></div>
+</section>
+
+<style>
+#hud{display:flex;gap:10px;align-items:center;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;margin-bottom:10px}
+#hud b{font-size:26px;min-width:46px}#exit{margin-left:auto;padding:8px 10px}
+body[data-trainer=gears] .cnt{display:none}
+#stage{position:relative;border-radius:14px}
+#early{display:block;width:100%;margin-top:8px;min-height:52px}#math label{font-size:19px}
+body[data-screen=play] main{padding-inline:8px}
+body[data-flash=bad] #stage{outline:4px solid var(--bad)}
+#stage canvas{color:light-dark(#171717,#2b2927);/* read by the drawing code as the stage tone */display:block;margin:0 auto;touch-action:none;user-select:none}
+.count{min-height:320px;display:grid;place-content:center;text-align:center;gap:14px;background:var(--stage);color:#fff;border-radius:14px;padding:24px;font-size:19px}
+.count b{font-size:96px;line-height:1}
+#hint{padding:10px 4px 0;min-height:44px;text-align:center}
+.tbl{display:grid;gap:4px;user-select:none}
+.tbl button{aspect-ratio:1;padding:0;border-radius:6px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--stage);color:#fff;border:0}
+.tbl button.one{color:#ff5560}.tbl button[data-bad]{background:var(--bad);color:#fff}.tbl button[data-ok]{background:#1a7f37;color:#fff}
+.tbl{position:relative}.dot{background:#6b6763;border-radius:50%}
+.tbl>.dot{position:absolute;left:50%;top:50%;width:16px;height:16px;translate:-50% -50%;background:#8a8580;pointer-events:none}
+.tbl button .dot{display:grid;place-content:center;width:72%;aspect-ratio:1;margin:auto}.tbl button.one:not([data-ok],[data-bad]) .dot{background:#bab6b2;color:#8f0a16}.tbl button[data-ok] .dot,.tbl button[data-bad] .dot{background:none}
+.dark{background:var(--stage);color:#fff;border-radius:14px;display:grid;place-content:center;text-align:center}
+#word{height:230px;font-size:clamp(36px,12.5vw,64px);font-weight:800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.two button{min-height:88px;font-size:18px;font-weight:700;padding:6px}
+#math{height:190px;gap:6px;font-variant-numeric:tabular-nums}#math .q{font-size:44px;font-weight:800;line-height:1.1}#math .a{font-size:34px;min-height:44px;color:#ffd52e;line-height:44px}#math .f{min-height:26px;font-size:18px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;user-select:none}.keys button{min-height:58px;font-size:24px;font-weight:700;padding:0}
+</style>
+<section id="play">
+  <div id="hud"><b id="timer"></b><span data-testid="hud-level" id="hLevel"></span><span class="cnt">верно <span data-testid="hud-correct" id="hOk"></span></span><span class="cnt">ошибок <span data-testid="hud-errors" id="hBad"></span></span><button data-testid="exit" id="exit">Выйти</button></div>
+  <div id="stage"></div>
+  <p id="hint" class="mute"></p>
+</section>
+
+<style>
+#result{padding-top:8vh}#result h1{margin-bottom:12px}
+#rValue{font-size:clamp(44px,15vw,76px);font-weight:800;line-height:1.05;margin-bottom:12px;font-variant-numeric:tabular-nums}
+#rBest{font-size:18px;font-weight:700;margin-bottom:6px}#rNext{margin:6px 0 28px;min-height:24px}
+#result button{display:block;width:100%;min-height:60px;font-size:19px;margin-top:10px}
+</style>
+<section id="result">
+  <h1 id="rName"></h1>
+  <p id="rValue" data-testid="result-value"></p>
+  <p id="rBest" data-testid="result-best"></p>
+  <p id="rDetails" data-testid="result-details" class="mute"></p>
+  <p id="rNext"></p>
+  <button class="red" data-testid="again" id="again">Ещё одно</button>
+  <button data-testid="enough" id="enough">На сегодня хватит</button>
+</section>
+
+<style>
+.filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;margin-left:8px;cursor:pointer}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+#setup{position:fixed;inset:0;z-index:5;background:var(--bg);padding:12vh 24px 24px;overflow:auto}#setup form{max-width:400px;margin:auto;display:grid;gap:16px}#setup h1{font-size:30px}
+#setup input[type=text]{font:inherit;font-size:20px;color:inherit;background:none;border:1px solid var(--mute);border-radius:10px;padding:12px;width:100%}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick label{display:grid;place-content:center;min-height:64px;border-radius:12px;color:#fff;font-weight:700;background:#d1202f;cursor:pointer}.pick label+label{background:#1d5bd0}
+.pick input{position:absolute;opacity:0}.pick label:has(:checked){outline:4px solid var(--ink);outline-offset:2px}
+#charts article{border-top:1px solid var(--line);padding:16px 0}
+#charts svg{display:block;width:100%;height:150px;touch-action:pan-y}#charts text{fill:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td{padding:6px 0;border-top:1px solid var(--line)}td:last-child{text-align:right}td button{font-size:14px;padding:4px 8px;white-space:nowrap}
+</style>
+<section id="progress">
+  <div class="row" style="margin-bottom:16px"><h1 id="pName">Прогресс</h1><button id="back">Назад</button></div>
+  <p data-testid="empty" id="empty">Пока нет ни одного упражнения. Пройди первое, и здесь появится график.</p>
+  <button class="red" id="send">Отправить результаты</button>
+  <details><summary>Перенести историю</summary><button data-testid="export" id="export">Скачать файл</button>
+    <label class="filebtn">Загрузить файл<input type="file" id="import" accept=".json,application/json"></label></details>
+  <p class="mute" id="exportNote"></p>
+  <div id="charts" style="margin-top:16px"></div>
+</section>
+</main>
+<div id="setup" hidden><form id="setupForm"><h1>Кто играет?</h1>
+  <label for="myName">Имя<input type="text" id="myName" maxlength="14" autocomplete="off" required></label>
+  <div class="pick" role="radiogroup" aria-label="Цвет"><label><input type="radio" name="color" value="me" checked>Красный</label><label><input type="radio" name="color" value="max">Синий</label></div>
+  <button class="red" style="min-height:60px;font-size:20px">Готово</button>
+  <p class="mute">Имя и результаты хранятся только на этом телефоне.</p></form></div>
+
+<script>
+{
+const $ = id => document.getElementById(id), B = document.body.dataset, now = () => performance.now();
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const shuffle = a => { for (let i = a.length; i > 1;) { const j = rnd(0, --i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const range = n => Array.from({ length: n }, (_, i) => i + 1);
+const dec = x => x.toFixed(1).replace('.', ',');
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+
+// ---------- trainers: description, formulas (SPEC section 6) ----------
+const acc = r => r.correct + r.errors ? r.correct / (r.correct + r.errors) : 0;
+const LADDER = [[30, 8], [35, 8], [40, 11], [45, 14], [50, 17], [50, 20], [50, 24]]; // gears, by level: numbers, base speed in degrees per second
+const all = r => r.correct === LADDER[r.level - 1][0];
+const T = {
+  schulte: { name: 'Таблица Шульца', skill: 'Быстро находить числа глазами', rule: 'Смотри на серую точку. Нажимай числа по порядку, начиная с 1.', limit: 120, pic: '4 1\n9 2',
+    axis: 'секунды, меньше — лучше', y: r => r.value, score: r => -r.value, full: r => r.correct === r.level ** 2,
+    fmt: r => r.correct === r.level ** 2 ? dec(r.value) + ' с' : `${r.correct} из ${r.level ** 2}` },
+  math: { name: 'Счёт в уме', skill: 'Считать без калькулятора', rule: 'Реши как можно больше примеров за 60 секунд.', limit: 60, max: 5, pic: '7×8',
+    axis: 'верных за 60 секунд', fmt: r => r.value + ' ' + plural(r.value, 'верный', 'верных', 'верных'),
+    ok: r => r.correct >= 10 && acc(r) >= .9, fail: r => acc(r) < .6 },
+  color: { name: 'Цвет слова', skill: 'Сдержать первую реакцию', rule: 'Совпадает ли цвет букв со словом?', limit: 60, pic: 'син',
+    axis: 'верных минус ошибки за 60 секунд', fmt: r => String(r.value) },
+  gears: { name: 'Шестерёнки', skill: 'Находить числа в движении, без рук', rule: 'Находи числа от 1 до {n} по порядку и считай про себя. Нажимать не нужно.', limit: 60, max: 7, pic: '',
+    axis: 'найдено чисел за 60 секунд', y: r => all(r) ? r.correct + 1 - r.ms / 60000 : r.correct, fmt: r => all(r) ? `${r.correct} за ${dec(r.ms / 1000)} с` : `${r.correct} из ${LADDER[r.level - 1][0]}`,
+    ok: r => r.correct >= LADDER[r.level - 1][0] * .8 && acc(r) >= .9, fail: r => r.correct < LADDER[r.level - 1][0] / 2 },
+  ball: { name: 'Следи за мячом', skill: 'Удержать одну цель среди похожих', rule: 'Запомни красный мяч и следи за ним. 3 раунда.', limit: 120, max: 5, pic: '',
+    axis: 'уровень и верных из 3', y: r => (r.level - 1) * 3 + r.correct, score: r => r.correct, fmt: r => `${r.correct} из 3`,
+    ok: r => r.correct === 3, fail: r => r.correct <= 1 },
+};
+const IDS = Object.keys(T);
+for (const id of IDS) { T[id].y ??= r => r.value; T[id].score ??= T[id].y; }
+const levelText = r => r.trainer === 'schulte' ? `${r.level}×${r.level}` : r.level ? `уровень ${r.level}` : '';
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shift = (day, n) => { const [y, m, d] = day.split('-'); return iso(new Date(y, m - 1, +d + n, 12)); };
+
+// ---------- storage: page database, then localStorage, then tab memory ----------
+const PLAYERS = { me: { name: '', ls: 'bt.settings', doc: 'settings/main' }, max: { name: '', ls: 'bt.settings.max', doc: 'settings/max' } };
+for (const p of Object.values(PLAYERS)) p.settings = { goal: 70, goalAt: 0, last: {} };
+// log = records of both players; sessions and settings = the selected player's
+let player = 'me', log = [], sessions = [], settings = PLAYERS.me.settings, db = null, lsOk = true, dbDone = false;
+const me = { name: '', color: 'me' };
+try { Object.assign(me, JSON.parse(localStorage.getItem('bt.me'))); } catch {}
+PLAYERS.me.name = me.name;
+const view = () => { B.player = me.color; settings = PLAYERS[player].settings; sessions = log.filter(r => r.player === player); };
+// Stored data is untrusted: keep only known fields with the right types, so it is safe in markup.
+const clean = r => r && IDS.includes(r.trainer) && typeof r.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.day) && shift(r.day, 0) === r.day && typeof r.at === 'string' && !isNaN(Date.parse(r.at)) && typeof r.id === 'string' && /^[\w-]+$/.test(r.id)
+  ? { id: r.id, player: r.player === 'max' ? 'max' : 'me', movedAt: +r.movedAt || 0, at: r.at, day: r.day, trainer: r.trainer, level: r.trainer === 'color' ? null : Math.min(T[r.trainer].max ?? 6, Math.max(1, Math.round(+r.level) || 1)), value: +r.value || 0, correct: +r.correct || 0, errors: +r.errors || 0, avgMs: +r.avgMs || 0, ms: +r.ms || 0 } : null;
+const merge = list => { const m = new Map(log.map(r => [r.id, r])); for (const r of list.map(clean)) if (r && !(m.get(r.id)?.movedAt > r.movedAt)) m.set(r.id, r); /* the latest handover wins */ log = [...m.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)); view(); };
+function mergeSettings(s, settings) {
+  if (!s) return;
+  if (s.goalAt > settings.goalAt && s.goal >= 20 && s.goal <= 200) { settings.goal = +s.goal; settings.goalAt = +s.goalAt; }
+  for (const id of IDS) settings.last[id] = Math.max(settings.last[id] || 0, +s.last?.[id] || 0);
+}
+function saveLocal() {
+  try { localStorage.setItem('bt.sessions', JSON.stringify(log)); localStorage.setItem('bt.player', player); for (const p of Object.values(PLAYERS)) localStorage.setItem(p.ls, JSON.stringify(p.settings)); lsOk = true; } catch { lsOk = false; }
+}
+// One write at a time; one retry. What fails stays in localStorage and is sent on the next visit.
+let queue = Promise.resolve();
+const put = (path, data) => { queue = queue.then(async () => {
+  if (!db) return;
+  const body = JSON.parse(JSON.stringify(data));
+  try { await db.doc(path).set(body); } catch { await new Promise(r => setTimeout(r, 1500)); try { await db.doc(path).set(body); } catch { db = null; banner(); } }
+}); };
+function save(r) { saveLocal(); if (db) r ? put('sessions/' + r.id, r) : put(PLAYERS[player].doc, settings); banner(); }
+function banner() {
+  const none = !lsOk && !db;
+  $('banner').hidden = lsOk;
+  $('banner').textContent = none ? 'История не сохраняется: хранилище недоступно. Тренажёры работают.' : 'История хранится только в этом браузере: база страницы недоступна.';
+}
+try { localStorage.setItem('bt.probe', 1); } catch { lsOk = false; }
+view();
+for (const [key, f] of [['bt.sessions', merge], ...Object.values(PLAYERS).map(p => [p.ls, v => mergeSettings(v, p.settings)])]) try { const v = JSON.parse(localStorage.getItem(key)); if (v) f(v); } catch {} // a broken entry is skipped
+async function openDb() {
+  const d = await window.claude?.use('db');
+  if (!d) return;
+  // shortcut: reads the newest 1000 records (over a year at 70 a month) -> page through older ones
+  const all = Object.values(PLAYERS), [list, ...sets] = await Promise.all([d.collection('sessions').orderBy('at', 'desc').limit(1000).get(), ...all.map(p => d.doc(p.doc).get())]);
+  const known = new Map(list.docs.map(s => [s.id, +s.data().movedAt || 0]));
+  merge(list.docs.map(s => s.data())); all.forEach((p, i) => mergeSettings(sets[i].data(), p.settings));
+  db = d; saveLocal();
+  const oldest = known.size < 1000 ? 0 : Date.parse(list.docs.at(-1).data().at); // older ones may be stored but not read
+  for (const r of log) if (known.has(r.id) ? r.movedAt > known.get(r.id) : Date.parse(r.at) >= oldest) put('sessions/' + r.id, r);
+  all.forEach((p, i) => { // write only what differs; an untouched player gets no starter data
+    const used = p.settings.goalAt || Object.values(p.settings.last).some(Boolean);
+    if (used && JSON.stringify(sets[i].data() ?? null) !== JSON.stringify(p.settings)) put(p.doc, p.settings);
+  });
+}
+const dbTimer = setTimeout(() => { dbDone = true; banner(); }, 10000);
+openDb().catch(() => {}).then(() => { clearTimeout(dbTimer); dbDone = true; render(); });
+const downloads = window.claude?.use('downloads').catch(() => null);
+
+// ---------- habit ----------
+// If the phone date went back, the last known day stays "today".
+// shortcut: a date wrongly set far ahead keeps "today" there until it passes -> add a manual fix if it ever happens
+const today = () => sessions.reduce((a, r) => r.day > a ? r.day : a, iso(new Date()));
+function streak() {
+  const days = new Set(sessions.map(r => r.day)); let d = today(), n = 0;
+  if (!days.has(d)) d = shift(d, -1);
+  while (days.has(d)) { n++; d = shift(d, -1); }
+  return n;
+}
+function month() {
+  const [y, m, d] = today().split('-').map(Number);
+  const done = sessions.filter(r => r.day.startsWith(today().slice(0, 7))).length;
+  return { done, plan: Math.floor(settings.goal * d / new Date(y, m, 0).getDate()) };
+}
+const nextTrainer = () => IDS.reduce((a, b) => (settings.last[b] || 0) < (settings.last[a] || 0) ? b : a);
+function levelOf(id) {
+  const t = T[id], h = sessions.filter(r => r.trainer === id), a = h.at(-1), b = h.at(-2);
+  if (!t.max) return null;
+  if (!a) return 1;
+  const both = f => b && a.level === b.level && f(a) && f(b);
+  return Math.min(t.max, Math.max(1, a.level + (both(t.ok) ? 1 : both(t.fail) ? -1 : 0)));
+}
+let size = null;
+const cellsOf = r => r.level ** 2, PASS = 1.6, SLOW = 3; // seconds per cell
+const passed = r => T.schulte.full(r) && r.value <= PASS * cellsOf(r) + 1e-9 && r.errors <= 1;
+// Size offered by the app: two passes in a row on the current size -> larger, two failures -> smaller.
+// Tables of another size, chosen by hand, do not count.
+function earned() {
+  let level = 5, up = 0, down = 0;
+  for (const r of sessions) if (r.trainer === 'schulte' && r.level === level) {
+    up = passed(r) ? up + 1 : 0; down = !T.schulte.full(r) || r.value > SLOW * cellsOf(r) ? down + 1 : 0;
+    const next = Math.min(6, Math.max(4, level + (up === 2 ? 1 : down === 2 ? -1 : 0)));
+    if (up === 2 || down === 2) { up = down = 0; level = next; }
+  }
+  return { level, up };
+}
+const threshold = e => e.level === 6 ? 'Это самая большая таблица.' : `До ${e.level + 1}×${e.level + 1}: 2 раза подряд за ${dec(PASS * e.level ** 2).replace(',0', '')} с, не больше 1 ошибки. Сейчас ${e.up} из 2.`;
+const tableSize = () => size ?? earned().level;
+const bestOf = (id, level, list = sessions) => list.filter(r => r.trainer === id && r.level === level && (!T[id].full || T[id].full(r))).reduce((a, r) => !a || T[id].score(r) > T[id].score(a) ? r : a, null);
+
+// ---------- screens ----------
+function show(s) { B.screen = s; scrollTo(0, 0); render(); }
+function render() {
+  banner();
+  if (B.screen === 'home') renderHome();
+  if (B.screen === 'progress') renderProgress();
+}
+function renderHome() {
+  const m = month(), n = streak(), lag = m.plan - m.done;
+  $('nextName').textContent = `${PLAYERS[player].name} · ${T[nextTrainer()].name}`;
+  $('who').textContent = me.name ? `Играет ${me.name}. Изменить` : '';
+  $('goal').textContent = `Месяц: сделано ${m.done} из ${settings.goal}`;
+  $('streak').textContent = `${n} ${plural(n, 'день', 'дня', 'дней')} подряд`;
+  $('pace').textContent = lag > 0 ? `Отстаёшь на ${lag}. План на сегодня: ${m.plan}.` : 'В графике.';
+  $('sheet').innerHTML = range(settings.goal).map(i => `<i class="${i <= m.done ? 'on' : ''}${i === m.plan ? ' plan' : ''}"></i>`).join('');
+  $('goalInput').value = settings.goal; $('goalOut').textContent = settings.goal;
+  $('list').innerHTML = IDS.map(id => {
+    const t = T[id], lv = levelOf(id);
+    return `<div class="tr"><button data-testid="trainer-${id}" data-go="${id}"><span class="pic ${id}" aria-hidden="true"${id === 'color' ? ' style="color:#ff4d4d"' : ''}>${t.pic}</span><span><b>${t.name}</b><span class="mute">${t.skill}</span></span><span class="mute">${lv ? 'ур. ' + lv : ''}</span></button>${id === 'schulte' ? `<div class="sizes" role="group" aria-label="Размер таблицы">${[4, 5, 6].map(s => `<button data-testid="size-${s}" data-size="${s}" aria-pressed="${s === tableSize()}">${s}×${s}</button>`).join('')}</div><p class="mute thr" data-testid="threshold">${threshold(earned())}</p>` : ''}</div>`;
+  }).join('');
+}
+
+// ---------- exercise engine ----------
+let cur = null, timers = [], raf = 0, lastDown = -1e9, busyUntil = 0;
+addEventListener('pointerdown', () => { lastDown = now(); busyUntil = Infinity; }, true);
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => busyUntil = now() + 100, true);
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+function stop() { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); cur = null; delete B.flash; delete B.phase; }
+const ruleText = () => T[cur.id].rule.replace('{n}', LADDER[cur.level - 1]?.[0]);
+function begin(id) {
+  stop();
+  $('aborted').hidden = true;
+  settings.last[id] = Math.max(Date.now(), ...Object.values(settings.last).map(x => x + 1)); save();
+  B.trainer = id; B.phase = 'count';
+  cur = { id, level: id === 'schulte' ? tableSize() : levelOf(id), correct: 0, errors: 0, lat: [] };
+  $('hLevel').textContent = cur.level ? id === 'schulte' ? levelText({ trainer: id, level: cur.level }) : 'ур. ' + cur.level : '';
+  $('timer').textContent = T[id].limit === 60 ? 60 : 0; $('hint').textContent = T[id].skill;
+  hud(); show('play');
+  const count = n => { if (n) { $('stage').innerHTML = `<div class="count"><span><strong>${PLAYERS[player].name}</strong><br>${ruleText()}</span><b>${n}</b></div>`; later(() => count(n - 1), 1000); } else go(); };
+  count(3);
+}
+function go() {
+  B.phase = 'play'; $('stage').innerHTML = ''; $('hint').textContent = ruleText();
+  cur.t0 = now(); play[cur.id](cur);
+  const loop = () => {
+    const s = (now() - cur.t0) / 1000, lim = T[cur.id].limit;
+    if (s >= lim) return cur.end ? cur.end() : finish();
+    $('timer').textContent = lim === 60 ? Math.ceil(lim - s) : Math.floor(s);
+    cur.frame?.();
+    if (cur) raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+function hud() { $('hOk').textContent = cur.correct; $('hBad').textContent = cur.errors; }
+function answer(ok, flash = true) {
+  ok ? cur.correct++ : cur.errors++; hud();
+  if (!ok && flash) { B.flash = 'bad'; later(() => delete B.flash, 300); }
+}
+function finish() {
+  const c = cur, t = T[c.id], ms = c.ms ?? Math.min(now() - c.t0, t.limit * 1000), last = sessions.at(-1);
+  if (c.id === 'ball') c.errors = 3 - c.correct; // rounds without an answer are misses
+  const at = new Date(Math.max(Date.now(), last ? Date.parse(last.at) + 1 : 0)).toISOString();
+  const value = c.id === 'schulte' ? Math.round(ms / 10) / 100 : c.id === 'color' ? c.correct - c.errors : c.correct;
+  const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at, day: today(), trainer: c.id, player, level: c.level, value, correct: c.correct, errors: c.errors, avgMs: c.lat.length ? Math.round(c.lat.reduce((a, b) => a + b) / c.lat.length) : 0, ms: Math.round(ms) };
+  stop();
+  const before = bestOf(r.trainer, r.level), was = earned().level; if (r.trainer === 'schulte') size = null;
+  log.push(r); view(); save(r);
+  const best = bestOf(r.trainer, r.level), lv = levelOf(r.trainer);
+  $('rName').textContent = [PLAYERS[player].name, t.name, levelText(r)].filter(Boolean).join(' · ');
+  $('rValue').textContent = t.fmt(r);
+  $('rBest').textContent = !best ? 'Рекорда пока нет: таблица не закончена' : best === r ? before ? `Новый рекорд! Был: ${t.fmt(before)}` : `Первый рекорд: ${t.fmt(r)}` : `Личный рекорд: ${t.fmt(best)}`;
+  const avg = r.avgMs && (r.trainer === 'color' ? `среднее время ответа ${r.avgMs} мс` : r.trainer === 'math' ? `среднее время на пример ${dec(r.avgMs / 1000)} с` : '');
+  $('rDetails').textContent = (r.trainer === 'gears' ? [levelText(r), 'число с твоих слов'] : [levelText(r), `верных ${r.correct}`, `ошибок ${r.errors}`, avg]).filter(Boolean).join(' · ');
+  $('rNext').textContent = r.trainer === 'schulte' ? (e => e.level !== was ? `Следующая таблица: ${e.level}×${e.level}` : threshold(e))(earned()) : t.max && lv !== r.level ? `Следующий запуск: уровень ${lv}` : '';
+  // a tap meant for the game must not press a result button: wait until the finger is up
+  if (now() - lastDown < 1000 || now() < busyUntil) {
+    const unlock = () => now() < busyUntil ? setTimeout(unlock, 100) : $('result').style.pointerEvents = '';
+    $('result').style.pointerEvents = 'none'; setTimeout(unlock, 500);
+  }
+  show('result');
+}
+
+// ---------- games ----------
+function genMath(l) {
+  let a, b;
+  if (l <= 2) {
+    const max = l === 1 ? 20 : 100, big = rnd(l === 1 ? 4 : 21, max); a = rnd(1, big - 1); b = big - a;
+    return Math.random() < .5 ? { text: `${a} + ${b}`, answer: big } : { text: `${big} − ${a}`, answer: b };
+  }
+  if (l === 3) { a = rnd(2, 9); b = rnd(2, 9); if (Math.random() < .5) return { text: `${a * b} ÷ ${b}`, answer: a }; }
+  else if (l === 4) { a = rnd(10, 99); b = rnd(2, 9); }
+  else { a = rnd(11, 99); b = rnd(11, 19); }
+  return { text: `${a} × ${b}`, answer: a * b };
+}
+const COLORS = { 'красный': '#ff4040', 'оранжевый': '#ff8a1f', 'жёлтый': '#ffe02e', 'зелёный': '#2fd05c', 'синий': '#4d8dff', 'фиолетовый': '#a970ff', 'розовый': '#ff9fd6', 'белый': '#ffffff' };
+const onDown = (el, f) => el.addEventListener('pointerdown', e => { if (cur && B.phase !== 'count') f(e); });
+
+function canvas(h) { // logical width 344, scaled to the stage
+  const c = document.createElement('canvas'), k = Math.min($('stage').clientWidth, 460) / 344, r = Math.min(devicePixelRatio || 1, 3);
+  c.dataset.testid = 'canvas'; c.width = 344 * k * r; c.height = h * k * r; c.style.width = 344 * k + 'px'; c.style.height = h * k + 'px';
+  $('stage').append(c);
+  const g = c.getContext('2d'); g.scale(k * r, k * r); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const view = p => { const q = c.getBoundingClientRect(); return { x: q.left + p.x * k, y: q.top + p.y * k }; };
+  const local = e => { const q = c.getBoundingClientRect(); return { x: (e.clientX - q.left) / k, y: (e.clientY - q.top) / k }; };
+  return { c, g, k, view, local };
+}
+const KEYS = `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0, 'ok'].map(k => `<button data-testid="key-${k}" data-k="${k}"${k === 'ok' ? ' class="red"' : ''}>${k === 'del' ? '⌫' : k === 'ok' ? 'ОК' : k}</button>`).join('')}</div>`;
+// digits go to the field `a`; ok() runs only on a non-empty field
+function keypad(a, max, ok, changed = () => {}) {
+  onDown($('stage').lastChild, e => {
+    const k = e.target.closest('button')?.dataset.k; if (!k || a.dataset.wait) return;
+    if (k === 'ok') { if (a.textContent) ok(); return; }
+    a.textContent = k === 'del' ? a.textContent.slice(0, -1) : (a.textContent + k).slice(0, max); changed();
+  });
+}
+const near = (list, p, max) => { let b = -1, bd = max; list.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d <= bd) { bd = d; b = i; } }); return b; };
+const disc = (g, x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); };
+
+const play = {
+  schulte(c) {
+    const n = c.level, box = document.createElement('div'); box.className = 'tbl';
+    box.style.cssText = `grid-template-columns:repeat(${n},1fr);font-size:${[30, 26, 22][n - 4]}px`;
+    const dot = t => `<span class="dot" data-testid="dot">${t}</span>`; // gaze point: under the middle number, or on the middle crossing
+    box.innerHTML = shuffle(range(n * n)).map((i, k) => `<button data-testid="cell"${i === 1 ? ' class="one"' : ''}>${n % 2 && k === (n * n - 1) / 2 ? dot(i) : i}</button>`).join('') + (n % 2 ? '' : dot(''));
+    $('stage').append(box);
+    onDown(box, e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const i = +b.textContent, ok = i <= c.correct + 1; // a repeated tap on a found number is not an error
+      if (i === c.correct + 1) answer(true); else if (!ok) answer(false, false);
+      if (c.correct === n * n) return finish();
+      delete b.dataset.bad; b.dataset[ok ? 'ok' : 'bad'] = 1; later(() => { delete b.dataset.ok; delete b.dataset.bad; }, 400);
+    });
+  },
+  math(c) {
+    $('stage').innerHTML = `<div class="dark" id="math"><div class="q" data-testid="math-q"></div><div class="a"></div><div class="f" data-testid="math-feedback"></div></div>${KEYS}`;
+    const [q, a, f] = $('math').children; let ex, t;
+    const next = () => { let n; do n = genMath(c.level); while (n.text === ex?.text); ex = n; q.textContent = ex.text; a.textContent = f.textContent = ''; t = now(); delete a.dataset.wait; };
+    keypad(a, 4, () => {
+      c.lat.push(now() - t);
+      const ok = +a.textContent === ex.answer; answer(ok);
+      if (ok) next(); else { a.dataset.wait = 1; f.textContent = `Верно: ${ex.answer}`; later(next, 1500); }
+    });
+    next();
+  },
+  color(c) {
+    $('stage').innerHTML = '<div class="dark" id="word"><span data-testid="word"></span></div><div class="two"><button data-testid="no" data-a="0">Не совпадает</button><button data-testid="yes" data-a="1">Совпадает</button></div>';
+    const w = $('word').firstChild, names = Object.keys(COLORS); let bag = [], match, t;
+    const next = () => {
+      if (!bag.length) bag = shuffle([1, 1, 1, 1, 1, 0, 0, 0, 0, 0]); // exactly half match, random order
+      match = bag.pop();
+      const word = shuffle(names.filter(n => n !== w.textContent))[0];
+      w.textContent = word; w.style.color = COLORS[match ? word : shuffle(names.filter(n => n !== word))[0]]; t = now();
+    };
+    onDown($('stage').lastChild, e => { const b = e.target.closest('button'); if (!b) return; c.lat.push(now() - t); answer(+b.dataset.a === match); next(); });
+    next();
+  },
+  gears(c) {
+    const { c: el, g, k, view } = canvas(436), D = { x: 155, y: 248 }; // D = gaze point between the gears
+    const [total, speed] = LADDER[c.level - 1], base = speed * Math.PI / 180, dir = Math.random() < .5 ? 1 : -1, nums = shuffle(range(total));
+    // figures: centre, outer radius, teeth, rings of numbers [radius, count]
+    const G = [{ x: 122, y: 122, r: 120, n: 24, rings: [[97, total > 30 ? 13 : 10]] }, { x: 248, y: 305, r: 94, n: 19, rings: [[71, total > 30 ? 12 : 10]] }, { x: 78, y: 358, r: 76, n: 15, rings: [[53, 10]] }];
+    if (total >= 40) G.push({ x: 289, y: 57, r: 54, star: true, rings: [[31, 5]] }); // one number in each ray
+    if (total >= 45) G[0].rings.push([62, 5]);
+    if (total >= 50) G[1].rings.push([38, 5]);
+    const spots = G.flatMap((q, j) => q.rings.flatMap(([r, m]) => range(m).map(i => ({ j, r, a: i * 2 * Math.PI / m }))));
+    const factors = shuffle(G.length > 3 ? [.7, 1, 1.2, 1.4] : [.7, 1, 1.4]);
+    G.forEach((q, i) => { // neighbours turn in opposite directions, each at its own speed
+      q.w = base * factors[i] * dir * (i % 2 ? -1 : 1); q.a = Math.random() * 7; q.shape = new Path2D();
+      const teeth = q.star ? 5 : q.n, P = 2 * Math.PI / teeth, tooth = q.star ? [[q.r, 0], [q.r * .63, .5]] : [[q.r - 6, -.3], [q.r, -.16], [q.r, .16], [q.r - 6, .3]];
+      for (let t = 0; t < teeth; t++) for (const [r, a] of tooth) q.shape.lineTo(r * Math.cos((t + a) * P), r * Math.sin((t + a) * P));
+      q.shape.closePath();
+    });
+    const angle = q => q.a + q.w * (now() - c.t0) / 1000;
+    const items = () => spots.map((p, i) => { const q = G[p.j], a = angle(q) + p.a; return { n: nums[i], g: p.j, x: q.x + p.r * Math.cos(a), y: q.y + p.r * Math.sin(a) }; });
+    const hole = getComputedStyle(document.body).backgroundColor, metal = getComputedStyle(el).color;
+    c.frame = () => {
+      g.clearRect(0, 0, 344, 436);
+      for (const q of G) {
+        g.save(); g.translate(q.x, q.y); g.rotate(angle(q)); g.fillStyle = metal; g.fill(q.shape);
+        if (!q.star && q.rings.length === 1) for (let s = 0; s < 5; s++) { g.rotate(2 * Math.PI / 5); disc(g, q.r * .34, 0, q.r * .1, hole); }
+        g.restore(); if (!q.star) disc(g, q.x, q.y, q.r * .12, hole);
+      }
+      disc(g, D.x, D.y, 6, '#8a8580');
+      g.font = '700 18px system-ui,sans-serif';
+      for (const i of items()) { g.fillStyle = i.n === 1 ? '#ff4b55' : '#fff'; g.fillText(i.n, i.x, i.y + 1); }
+    };
+    const b = document.createElement('button'); b.id = 'early'; b.dataset.testid = 'gears-done'; b.textContent = 'Закончить раньше'; b.onclick = () => c.end(); $('stage').append(b);
+    c.end = () => { // the count is over: ask for the number reached
+      cancelAnimationFrame(raf); c.ms = Math.min(now() - c.t0, 60000); c.state = null; B.phase = 'entry';
+      $('timer').textContent = Math.round(c.ms / 1000); $('hint').textContent = 'Введи последнее число, которое нашёл. Если не нашёл ни одного, введи 0.';
+      $('stage').innerHTML = `<div class="dark" id="math" data-testid="entry"><label>До какого числа дошёл?</label><div class="a" data-testid="entry-value"></div><div class="f"></div></div>${KEYS}`;
+      const [, a, f] = $('math').children;
+      keypad(a, 2, () => { if (+a.textContent > total) f.textContent = `Чисел всего ${total}`; else { c.correct = +a.textContent; finish(); } }, () => f.textContent = '');
+    };
+    c.state = () => ({ gears: G.map(q => ({ ...view(q), r: q.r * k, star: !!q.star })), items: items().map(i => ({ n: i.n, g: i.g, ...view(i) })), fontPx: 18 * k, dot: view(D) });
+  },
+  ball(c) {
+    const { c: el, g, k, view, local } = canvas(344), A = { x: 172, y: 172, r: 170 }, R = 16, GAP = 18; // balls repel at 36 px, so touch zones never overlap
+    const n = [8, 10, 12, 15, 20][c.level - 1], v = 40 + 20 * c.level, PAL = ['#ff5a5f', '#ffd23f', '#4dabf7', '#51cf66', '#e599f7'];
+    let balls, target, phase, t, prev, round = 0, picked;
+    const floor = getComputedStyle(el).color;
+    const set = p => { phase = p; t = now(); };
+    const newRound = () => {
+      round++; balls = []; picked = -1;
+      while (balls.length < n) { const q = Math.random() * 7, r = Math.sqrt(Math.random()) * (A.r - GAP - 2), b = { x: A.x + r * Math.cos(q), y: A.y + r * Math.sin(q), color: '#fff', next: 0 }; if (near(balls, b, 2 * GAP + 2) < 0) { const d = Math.random() * 2 * Math.PI; b.vx = v * Math.cos(d); b.vy = v * Math.sin(d); balls.push(b); } }
+      target = rnd(0, n - 1); $('hint').textContent = `Раунд ${round} из 3. Запомни красный мяч.`; set('show');
+    };
+    const norm = b => { const s = v / (Math.hypot(b.vx, b.vy) || 1); b.vx *= s; b.vy *= s; };
+    const step = dt => {
+      for (const b of balls) { b.x += b.vx * dt; b.y += b.vy * dt; }
+      for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
+        const a = balls[i], b = balls[j], d = Math.hypot(a.x - b.x, a.y - b.y) || .01; if (d >= 2 * GAP) continue;
+        const nx = (a.x - b.x) / d, ny = (a.y - b.y) / d, o = (2 * GAP - d) / 2, rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        a.x += nx * o; a.y += ny * o; b.x -= nx * o; b.y -= ny * o;
+        if (rel < 0) { a.vx -= rel * nx; a.vy -= rel * ny; b.vx += rel * nx; b.vy += rel * ny; norm(a); norm(b); }
+      }
+      for (const b of balls) {
+        const dx = b.x - A.x, dy = b.y - A.y, d = Math.hypot(dx, dy), m = A.r - GAP; if (d <= m) continue;
+        const nx = dx / d, ny = dy / d, o = b.vx * nx + b.vy * ny; b.x = A.x + nx * m; b.y = A.y + ny * m;
+        if (o > 0) { b.vx -= 2 * o * nx; b.vy -= 2 * o * ny; }
+      }
+    };
+    c.frame = () => {
+      const s = now() - t;
+      if (phase === 'show' && s >= 3000) { set('move'); prev = now(); $('hint').textContent = 'Следи за ним.'; }
+      else if (phase === 'move') {
+        const dt = (now() - prev) / 1000, m = Math.max(1, Math.ceil(dt * 120)); prev = now();
+        for (let i = 0; i < m; i++) step(dt / m);
+        for (const b of balls) if (now() >= b.next) { b.color = PAL[rnd(0, 4)]; b.next = now() + rnd(400, 1400); } // same rule for every ball
+        if (s >= 15000) { for (const b of balls) b.color = '#fff'; set('pick'); $('hint').textContent = 'Где твой мяч? Нажми на него.'; }
+      } else if (phase === 'reveal' && s >= 1500) { if (round === 3) return finish(); newRound(); }
+      disc(g, A.x, A.y, A.r, floor);
+      balls.forEach((b, i) => {
+        const hot = i === target && (phase === 'show' || phase === 'reveal');
+        disc(g, b.x, b.y, R, hot ? '#e0202f' : b.color);
+        if (i === picked) { g.beginPath(); g.arc(b.x, b.y, R + 3, 0, 7); g.lineWidth = 3; g.strokeStyle = i === target ? '#51cf66' : '#ffd23f'; g.stroke(); }
+        if (phase === 'pick' || phase === 'reveal') { g.font = '700 16px system-ui,sans-serif'; g.fillStyle = hot ? '#ffe9a8' : '#141414'; g.fillText(i + 1, b.x, b.y + 1); }
+      });
+    };
+    onDown(el, e => {
+      if (phase !== 'pick') return;
+      picked = near(balls, local(e), GAP); if (picked < 0) return;
+      answer(picked === target); $('hint').textContent = picked === target ? 'Верно.' : `Мимо. Твой мяч: ${target + 1}.`; set('reveal');
+    });
+    c.state = () => ({ phase, arena: { ...view(A), r: A.r * k }, d: 2 * R * k, hitD: 2 * GAP * k, target, reveal: phase === 'reveal' ? target : null, balls: balls.map(b => ({ ...view(b), color: b.color })) });
+    newRound();
+  },
+};
+
+// ---------- progress ----------
+const ru = day => day.slice(8) + '.' + day.slice(5, 7);
+function renderProgress() {
+  $('empty').hidden = !!sessions.length; $('export').hidden = $('send').hidden = !sessions.length;
+  const groups = [];
+  for (const id of IDS) {
+    const all = sessions.filter(r => r.trainer === id);
+    if (id === 'schulte') for (const s of [4, 5, 6]) groups.push([id, `${T[id].name} ${s}×${s}`, all.filter(r => r.level === s)]); else groups.push([id, T[id].name, all]);
+  }
+  const open = new Set([...document.querySelectorAll('#charts details[open]')].map(d => d.dataset.t)), other = player === 'me' ? 'max' : 'me';
+  $('pName').textContent = 'Прогресс · ' + PLAYERS[player].name;
+  $('charts').innerHTML = '';
+  for (const [id, title, list] of groups) if (list.length) {
+    const t = T[id], rows = list.slice(-60), box = document.createElement('article');
+    const line = r => `${ru(r.day)} · ${t.fmt(r)}${id !== 'schulte' && r.level ? ' · ' + levelText(r) : ''}`;
+    box.innerHTML = `<h2>${title}</h2><p class="mute">${t.axis}</p><p class="read"></p><svg role="img" aria-label="${title}: ${t.axis}"></svg><details data-t="${title}"${open.has(title) ? ' open' : ''}><summary>Последние результаты</summary><table>${[...rows].reverse().map(r => `<tr><td>${ru(r.day)}</td><td>${id !== 'schulte' ? levelText(r) : ''}</td><td>${t.fmt(r)}</td><td hidden><button data-testid="give" data-give="${r.id}">Это ${PLAYERS[other].name}</button></td></tr>`).join('')}</table></details>`;
+    $('charts').append(box);
+    const svg = box.querySelector('svg'), W = svg.clientWidth, H = 150, ys = rows.map(t.y), lo = Math.min(...ys), hi = Math.max(...ys), n = rows.length;
+    const X = i => n === 1 ? W / 2 : 10 + i * (W - 20) / (n - 1), Y = y => hi === lo ? 65 : 112 - (y - lo) / (hi - lo) * 88, pts = rows.map((r, i) => `${X(i)},${Y(ys[i])}`);
+    const top = t.fmt(rows[ys.indexOf(hi)]), low = t.fmt(rows[ys.indexOf(lo)]);
+    svg.innerHTML = `<line x1="0" x2="${W}" y1="122" y2="122" stroke="var(--line)"/>${n > 1 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round"/>` : ''}${hi > lo ? `<text x="0" y="12">${top}</text><text x="${W}" y="12" text-anchor="end">снизу: ${low}</text>` : ''}<circle r="5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/><text x="0" y="142">${ru(rows[0].day)}</text>${n > 1 ? `<text x="${W}" y="142" text-anchor="end">${ru(rows[n - 1].day)}</text>` : ''}`;
+    const dot = svg.querySelector('circle'), read = box.querySelector('.read');
+    const pick = i => { dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(ys[i])); read.textContent = line(rows[i]); };
+    const move = e => { const x = e.clientX - svg.getBoundingClientRect().left; pick(n === 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round((x - 10) / (W - 20) * (n - 1))))); };
+    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); pick(n - 1);
+  }
+}
+async function exportHistory() {
+  const filename = `trenazhery-istoriya_${iso(new Date())}.json`, data = JSON.stringify({ exportedAt: new Date().toISOString(), goal: settings.goal, sessions }, null, 2);
+  $('exportNote').textContent = '';
+  if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); return; }
+  const d = await downloads;
+  try { if (!d) throw {}; await d.save({ filename, data }); } catch (e) { if (e.code !== 'declined') $('exportNote').textContent = 'Скачать здесь не получилось. Открой страницу в браузере и повтори.'; }
+}
+
+// ---------- events ----------
+$('start').onclick = $('again').onclick = () => begin(nextTrainer());
+$('enough').onclick = $('back').onclick = () => show('home');
+$('exit').onclick = () => { stop(); show('home'); };
+$('toProgress').onclick = e => { if (e.detail > 1) return; // second half of a double tap on «Выйти»
+  $('exportNote').textContent = ''; show('progress'); };
+$('export').onclick = exportHistory;
+$('who').onclick = () => setup();
+let gaveAt = -1e9;
+$('charts').onclick = e => { // hand a record over to the other player
+  const r = log.find(r => r.id === e.target.closest('button')?.dataset.give);
+  if (!r || now() - gaveAt < 700) return; // a double tap must not hand over the next row too
+  gaveAt = now(); r.player = r.player === 'me' ? 'max' : 'me'; r.movedAt = Math.max(Date.now(), r.movedAt + 1);
+  view(); save(r); renderProgress(); $('exportNote').textContent = `Запись передана. Игрок: ${PLAYERS[r.player].name}.`;
+};
+$('list').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.size) { size = +b.dataset.size; renderHome(); } else if (b) begin(b.dataset.go); };
+$('goalInput').oninput = e => { settings.goal = +e.target.value; settings.goalAt = Date.now(); renderHome(); };
+$('goalInput').onchange = () => save();
+document.addEventListener('visibilitychange', () => { if (document.hidden && cur && B.phase !== 'entry') { stop(); $('aborted').hidden = false; show('home'); } else if (!document.hidden) render(); });
+// ---------- site only: name, sharing, moving the history, installing ----------
+function setup() { $('myName').value = me.name; document.querySelector(`#setup [value=${me.color}]`).checked = true; $('setup').hidden = false; }
+$('setupForm').onsubmit = e => {
+  e.preventDefault(); const name = $('myName').value.trim(); if (!name) return;
+  me.name = PLAYERS.me.name = name; me.color = document.querySelector('#setup :checked').value === 'max' ? 'max' : 'me';
+  try { localStorage.setItem('bt.me', JSON.stringify(me)); } catch {}
+  navigator.storage?.persist?.(); $('setup').hidden = true; view(); render();
+};
+$('send').onclick = async () => {
+  const m = month(), n = streak(), lines = IDS.flatMap(id => { const list = sessions.filter(r => r.trainer === id), last = list.at(-1), b = last && bestOf(id, last.level); return b ? [`${T[id].name}${levelText(b) ? ', ' + levelText(b) : ''}: рекорд ${T[id].fmt(b)}, упражнений ${list.length}`] : []; });
+  const text = `${me.name}, ${ru(today())}. За месяц ${m.done} из ${settings.goal}, ${n} ${plural(n, 'день', 'дня', 'дней')} подряд.\n${lines.join('\n')}`;
+  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('exportNote').textContent = 'Результаты скопированы. Вставь их в сообщение.'; } } catch (e) { if (e.name !== 'AbortError') $('exportNote').textContent = text; }
+};
+$('import').onchange = async e => {
+  try {
+    const j = JSON.parse(await e.target.files[0].text()), before = log.length; if (!Array.isArray(j.sessions)) throw 0;
+    merge(j.sessions.map(r => ({ ...r, player: 'me' }))); if (j.goal) mergeSettings({ goal: +j.goal, goalAt: settings.goalAt + 1 }, settings);
+    saveLocal(); render(); $('exportNote').textContent = `Добавлено упражнений: ${log.length - before}.`;
+  } catch { $('exportNote').textContent = 'Это не файл истории. Ничего не изменилось.'; }
+  e.target.value = '';
+};
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!standalone) {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), box = $('install');
+  box.textContent = ios ? 'Поставь иконку: открой эту страницу в Safari, нажми «Поделиться», потом «На экран Домой». Играй с иконки: там своя история.' : 'Поставь иконку: меню браузера ⋮, потом «Добавить на главный экран». Играй с иконки.';
+  box.hidden = !/iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); box.innerHTML = '<button class="red" style="width:100%">Установить на телефон</button>'; box.hidden = false; box.firstChild.onclick = () => e.prompt(); });
+  addEventListener('appinstalled', () => box.hidden = true);
+}
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+if (!me.name) setup();
+window.__t = { genMath, state: () => cur?.state?.() ?? null }; // read-only window for the acceptance tests
+render();
+}
+</script>
+</body>
+</html>
