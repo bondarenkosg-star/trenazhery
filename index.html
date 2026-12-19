@@ -118,7 +118,7 @@ body[data-flash=bad] #stage{outline:4px solid var(--bad)}
 </section>
 
 <style>
-.filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;margin-left:8px;cursor:pointer}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;margin:4px 0 4px 8px;cursor:pointer}.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 #setup{position:fixed;inset:0;z-index:5;background:var(--bg);padding:12vh 24px 24px;overflow:auto}#setup form{max-width:400px;margin:auto;display:grid;gap:16px}#setup h1{font-size:30px}
 #setup input[type=text]{font:inherit;font-size:20px;color:inherit;background:none;border:1px solid var(--mute);border-radius:10px;padding:12px;width:100%}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick label{display:grid;place-content:center;min-height:64px;border-radius:12px;color:#fff;font-weight:700;background:#d1202f;cursor:pointer}.pick label+label{background:#1d5bd0}
@@ -154,7 +154,8 @@ const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n %
 
 // ---------- trainers: description, formulas (SPEC section 6) ----------
 const acc = r => r.correct + r.errors ? r.correct / (r.correct + r.errors) : 0;
-const LADDER = [[30, 8], [35, 8], [40, 11], [45, 14], [50, 17], [50, 20], [50, 24]]; // gears, by level: numbers, base speed in degrees per second
+const LADDER = [[30, 8], [35, 8], [40, 11], [45, 14], [50, 17], [50, 20], [50, 24], [50, 28], [50, 32], [50, 36]]; // gears, by level: numbers, base speed in degrees per second
+const BALLS = [[8, 70], [10, 95], [12, 120], [15, 145], [15, 175], [18, 200], [20, 225], [20, 255], [22, 285], [24, 320]]; // ball, by level: balls, speed on a 344 px arena
 const all = r => r.correct === LADDER[r.level - 1][0];
 const T = {
   schulte: { name: 'Таблица Шульца', skill: 'Быстро находить числа глазами', rule: 'Смотри на серую точку. Нажимай числа по порядку, начиная с 1.', limit: 120, pic: '4 1\n9 2',
@@ -162,15 +163,17 @@ const T = {
     fmt: r => r.correct === r.level ** 2 ? dec(r.value) + ' с' : `${r.correct} из ${r.level ** 2}` },
   math: { name: 'Счёт в уме', skill: 'Считать без калькулятора', rule: 'Реши как можно больше примеров за 60 секунд.', limit: 60, max: 5, pic: '7×8',
     axis: 'верных за 60 секунд', fmt: r => r.value + ' ' + plural(r.value, 'верный', 'верных', 'верных'),
-    ok: r => r.correct >= 10 && acc(r) >= .9, fail: r => acc(r) < .6 },
+    great: r => r.correct >= 18 && acc(r) >= .9, ok: r => r.correct >= 10 && acc(r) >= .9, fail: r => acc(r) < .6,
+    need: (l, once) => `18 верных сразу или ${once ? 'ещё раз 10 верных' : '10 верных два раза подряд'}, точность от 90%` },
   color: { name: 'Цвет слова', skill: 'Сдержать первую реакцию', rule: 'Совпадает ли цвет букв со словом?', limit: 60, pic: 'син',
     axis: 'верных минус ошибки за 60 секунд', fmt: r => String(r.value) },
-  gears: { name: 'Шестерёнки', skill: 'Находить числа в движении, без рук', rule: 'Находи числа от 1 до {n} по порядку и считай про себя. Нажимать не нужно.', limit: 60, max: 7, pic: '',
+  gears: { name: 'Шестерёнки', skill: 'Находить числа в движении, без рук', rule: 'Находи числа от 1 до {n} по порядку и считай про себя. Нажимать не нужно.', limit: 60, max: 10, pic: '',
     axis: 'найдено чисел за 60 секунд', y: r => all(r) ? r.correct + 1 - r.ms / 60000 : r.correct, fmt: r => all(r) ? `${r.correct} за ${dec(r.ms / 1000)} с` : `${r.correct} из ${LADDER[r.level - 1][0]}`,
-    ok: r => r.correct >= LADDER[r.level - 1][0] * .8 && acc(r) >= .9, fail: r => r.correct < LADDER[r.level - 1][0] / 2 },
-  ball: { name: 'Следи за мячом', skill: 'Удержать одну цель среди похожих', rule: 'Запомни красный мяч и следи за ним. 3 раунда.', limit: 120, max: 5, pic: '',
+    ok: r => r.correct >= LADDER[r.level - 1][0] * .8 && acc(r) >= .9, fail: r => r.correct < LADDER[r.level - 1][0] / 2, great: all, top: r => all(r) && r.ms <= 45000,
+    need: (l, once) => `найди все ${LADDER[l - 1][0]} или ${once ? 'ещё раз ' : ''}${Math.ceil(LADDER[l - 1][0] * .8)}${once ? '' : ' два раза подряд'}` },
+  ball: { name: 'Следи за мячом', skill: 'Удержать одну цель среди похожих', rule: 'Запомни красный мяч и следи за ним. 3 раунда.', limit: 120, max: 10, pic: '',
     axis: 'уровень и верных из 3', y: r => (r.level - 1) * 3 + r.correct, score: r => r.correct, fmt: r => `${r.correct} из 3`,
-    ok: r => r.correct === 3, fail: r => r.correct <= 1 },
+    great: r => r.correct === 3, ok: r => r.correct === 3, fail: r => r.correct <= 1, need: () => 'угадай 3 из 3' },
 };
 const IDS = Object.keys(T);
 for (const id of IDS) { T[id].y ??= r => r.value; T[id].score ??= T[id].y; }
@@ -185,7 +188,7 @@ for (const p of Object.values(PLAYERS)) p.settings = { goal: 70, goalAt: 0, last
 // log = records of both players; sessions and settings = the selected player's
 let player = 'me', log = [], sessions = [], settings = PLAYERS.me.settings, db = null, lsOk = true, dbDone = false;
 const me = { name: '', color: 'me' };
-try { Object.assign(me, JSON.parse(localStorage.getItem('bt.me'))); } catch {}
+try { const v = JSON.parse(localStorage.getItem('bt.me')); me.name = String(v.name || '').slice(0, 14); if (v.color === 'max') me.color = 'max'; } catch {}
 PLAYERS.me.name = me.name;
 const view = () => { B.player = me.color; settings = PLAYERS[player].settings; sessions = log.filter(r => r.player === player); };
 // Stored data is untrusted: keep only known fields with the right types, so it is safe in markup.
@@ -256,7 +259,7 @@ function levelOf(id) {
   if (!t.max) return null;
   if (!a) return 1;
   const both = f => b && a.level === b.level && f(a) && f(b);
-  return Math.min(t.max, Math.max(1, a.level + (both(t.ok) ? 1 : both(t.fail) ? -1 : 0)));
+  return Math.min(t.max, Math.max(1, a.level + (t.top?.(a) ? 2 : t.great(a) || both(t.ok) ? 1 : both(t.fail) ? -1 : 0)));
 }
 let size = null;
 const cellsOf = r => r.level ** 2, PASS = 1.6, SLOW = 3; // seconds per cell
@@ -314,7 +317,7 @@ function begin(id) {
   $('hLevel').textContent = cur.level ? id === 'schulte' ? levelText({ trainer: id, level: cur.level }) : 'ур. ' + cur.level : '';
   $('timer').textContent = T[id].limit === 60 ? 60 : 0; $('hint').textContent = T[id].skill;
   hud(); show('play');
-  const count = n => { if (n) { $('stage').innerHTML = `<div class="count"><span><strong>${PLAYERS[player].name}</strong><br>${ruleText()}</span><b>${n}</b></div>`; later(() => count(n - 1), 1000); } else go(); };
+  const count = n => { if (n) { $('stage').innerHTML = `<div class="count"><span><strong></strong><br>${ruleText()}</span><b>${n}</b></div>`; $('stage').querySelector('strong').textContent = PLAYERS[player].name; later(() => count(n - 1), 1000); } else go(); };
   count(3);
 }
 function go() {
@@ -349,7 +352,7 @@ function finish() {
   $('rBest').textContent = !best ? 'Рекорда пока нет: таблица не закончена' : best === r ? before ? `Новый рекорд! Был: ${t.fmt(before)}` : `Первый рекорд: ${t.fmt(r)}` : `Личный рекорд: ${t.fmt(best)}`;
   const avg = r.avgMs && (r.trainer === 'color' ? `среднее время ответа ${r.avgMs} мс` : r.trainer === 'math' ? `среднее время на пример ${dec(r.avgMs / 1000)} с` : '');
   $('rDetails').textContent = (r.trainer === 'gears' ? [levelText(r), 'число с твоих слов'] : [levelText(r), `верных ${r.correct}`, `ошибок ${r.errors}`, avg]).filter(Boolean).join(' · ');
-  $('rNext').textContent = r.trainer === 'schulte' ? (e => e.level !== was ? `Следующая таблица: ${e.level}×${e.level}` : threshold(e))(earned()) : t.max && lv !== r.level ? `Следующий запуск: уровень ${lv}` : '';
+  $('rNext').textContent = r.trainer === 'schulte' ? (e => e.level !== was ? `Следующая таблица: ${e.level}×${e.level}` : threshold(e))(earned()) : !t.max ? '' : lv > r.level ? `Новый уровень: ${lv}` : lv < r.level ? `Следующий запуск: уровень ${lv}` : lv === t.max ? 'Это самый высокий уровень.' : `До уровня ${lv + 1}: ${t.need(lv, t.ok(r))}.`;
   // a tap meant for the game must not press a result button: wait until the finger is up
   if (now() - lastDown < 1000 || now() < busyUntil) {
     const unlock = () => now() < busyUntil ? setTimeout(unlock, 100) : $('result').style.pointerEvents = '';
@@ -474,13 +477,13 @@ const play = {
   },
   ball(c) {
     const { c: el, g, k, view, local } = canvas(344), A = { x: 172, y: 172, r: 170 }, R = 16, GAP = 18; // balls repel at 36 px, so touch zones never overlap
-    const n = [8, 10, 12, 15, 20][c.level - 1], v = 40 + 20 * c.level, PAL = ['#ff5a5f', '#ffd23f', '#4dabf7', '#51cf66', '#e599f7'];
+    const [n, v] = BALLS[c.level - 1], PAL = ['#ff5a5f', '#ffd23f', '#4dabf7', '#51cf66', '#e599f7'];
     let balls, target, phase, t, prev, round = 0, picked;
     const floor = getComputedStyle(el).color;
     const set = p => { phase = p; t = now(); };
     const newRound = () => {
       round++; balls = []; picked = -1;
-      while (balls.length < n) { const q = Math.random() * 7, r = Math.sqrt(Math.random()) * (A.r - GAP - 2), b = { x: A.x + r * Math.cos(q), y: A.y + r * Math.sin(q), color: '#fff', next: 0 }; if (near(balls, b, 2 * GAP + 2) < 0) { const d = Math.random() * 2 * Math.PI; b.vx = v * Math.cos(d); b.vy = v * Math.sin(d); balls.push(b); } }
+      while (balls.length < n) { const q = Math.random() * 7, r = Math.sqrt(Math.random()) * (A.r - GAP - 2), b = { x: A.x + r * Math.cos(q), y: A.y + r * Math.sin(q), color: '#fff', next: 0 }; if (near(balls, b, 2 * GAP + 1) < 0) { const d = Math.random() * 2 * Math.PI; b.vx = v * Math.cos(d); b.vy = v * Math.sin(d); balls.push(b); } }
       target = rnd(0, n - 1); $('hint').textContent = `Раунд ${round} из 3. Запомни красный мяч.`; set('show');
     };
     const norm = b => { const s = v / (Math.hypot(b.vx, b.vy) || 1); b.vx *= s; b.vy *= s; };
@@ -588,7 +591,7 @@ $('setupForm').onsubmit = e => {
   navigator.storage?.persist?.(); $('setup').hidden = true; view(); render();
 };
 $('send').onclick = async () => {
-  const m = month(), n = streak(), lines = IDS.flatMap(id => { const list = sessions.filter(r => r.trainer === id), last = list.at(-1), b = last && bestOf(id, last.level); return b ? [`${T[id].name}${levelText(b) ? ', ' + levelText(b) : ''}: рекорд ${T[id].fmt(b)}, упражнений ${list.length}`] : []; });
+  const m = month(), n = streak(), lines = IDS.flatMap(id => { const list = sessions.filter(r => r.trainer === id), last = list.at(-1), b = last && bestOf(id, last.level); return last ? [`${T[id].name}${levelText(last) ? ', ' + levelText(last) : ''}: ${b ? 'рекорд ' + T[id].fmt(b) : 'рекорда пока нет'}, упражнений ${list.length}`] : []; });
   const text = `${me.name}, ${ru(today())}. За месяц ${m.done} из ${settings.goal}, ${n} ${plural(n, 'день', 'дня', 'дней')} подряд.\n${lines.join('\n')}`;
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('exportNote').textContent = 'Результаты скопированы. Вставь их в сообщение.'; } } catch (e) { if (e.name !== 'AbortError') $('exportNote').textContent = text; }
 };
